@@ -20,6 +20,7 @@ jobs:
   build-windows:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: AVX2
@@ -34,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build exe
         run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
@@ -49,6 +50,7 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: AVX2
@@ -63,7 +65,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build binary
         run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }}_linux --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
@@ -76,6 +78,7 @@ jobs:
   build-mac:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           # Apple Silicon: ORT 1.32 (AVX2/SSE42 split is x86-only).
@@ -96,7 +99,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build binary
         run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
