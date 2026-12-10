@@ -7,6 +7,13 @@ name: Build Poe-AI
 # -linux.zip / -mac.zip) with models/ + docs, and attaches them to the
 # GitHub Release for the tag. workflow_dispatch allows a manual trial
 # run of all three OS builds before tagging a release.
+#
+# Python comes from uv (python-build-standalone), NOT setup-python:
+# the CPython builds setup-python distributes are compiled for
+# x86-64-v3, so the bundled libpython contains AVX2 instructions in
+# core code and the engine dies with SIGILL on AVX-less CPUs
+# (e.g. Pentium Silver N6000). On Linux the x86_64_v2 build
+# (SSE4.2 baseline) is requested explicitly.
 on:
   push:
     tags:
@@ -31,13 +38,17 @@ jobs:
             numpy: "numpy<2"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
+      - name: Install uv
+        run: |
+          irm https://astral.sh/uv/install.ps1 | iex
+          "$env:USERPROFILE\.local\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Create venv and install dependencies
+        run: |
+          uv python install 3.12
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv\Scripts\python.exe "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build exe
-        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
+        run: .venv\Scripts\pyinstaller.exe --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
         shell: pwsh
         run: |
@@ -61,13 +72,17 @@ jobs:
             numpy: "numpy<2"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Create venv and install dependencies
+        run: |
+          uv python install cpython-3.12-linux-x86_64_v2-gnu
+          uv venv --python cpython-3.12-linux-x86_64_v2-gnu .venv
+          uv pip install --python .venv/bin/python "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build binary
-        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }}_linux --collect-all onnxruntime poe_engine.py
+        run: .venv/bin/pyinstaller --onefile --name Poe-AI_${{ matrix.name }}_linux --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
         run: printf 'usi\nisready\nquit\n' | ./dist/Poe-AI_${{ matrix.name }}_linux | grep "id name Poe-AI"
       - uses: actions/upload-artifact@v4
@@ -95,13 +110,17 @@ jobs:
             numpy: "numpy<2"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: pip install "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Create venv and install dependencies
+        run: |
+          uv python install 3.12
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python "${{ matrix.onnxruntime }}" "${{ matrix.numpy }}" python-shogi pyinstaller
       - name: Build binary
-        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
+        run: .venv/bin/pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
       - name: Smoke test (USI handshake)
         run: printf 'usi\nisready\nquit\n' | ./dist/Poe-AI_${{ matrix.name }} | grep "id name Poe-AI"
       - uses: actions/upload-artifact@v4
