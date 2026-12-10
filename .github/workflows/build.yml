@@ -60,6 +60,11 @@ jobs:
 
   build-linux:
     runs-on: ubuntu-latest
+    # Build inside manylinux (AlmaLinux 8, x86-64 baseline): the
+    # ubuntu-latest runner's system libraries (libstdc++ etc.) are
+    # compiled with AVX2 in ordinary code paths, PyInstaller bundles
+    # them, and the binary dies with SIGILL on AVX-less CPUs.
+    container: quay.io/pypa/manylinux_2_28_x86_64
     strategy:
       fail-fast: false
       matrix:
