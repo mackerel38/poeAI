@@ -131,9 +131,11 @@ jobs:
           cp -r "Poe-AI" win/
           rm "Poe-AI"/Poe-AI_AVX2.exe "Poe-AI"/Poe-AI_SSE42.exe
           cp artifacts/linux-AVX2/Poe-AI_AVX2_linux artifacts/linux-SSE42/Poe-AI_SSE42_linux "Poe-AI/"
+          chmod +x "Poe-AI"/Poe-AI_AVX2_linux "Poe-AI"/Poe-AI_SSE42_linux
           cp -r "Poe-AI" lin/
           rm "Poe-AI"/Poe-AI_AVX2_linux "Poe-AI"/Poe-AI_SSE42_linux
           cp artifacts/mac-Mac_arm64/Poe-AI_Mac_arm64 artifacts/mac-Mac_x86_64/Poe-AI_Mac_x86_64 "Poe-AI/"
+          chmod +x "Poe-AI"/Poe-AI_Mac_arm64 "Poe-AI"/Poe-AI_Mac_x86_64
           cp -r "Poe-AI" mac/
           (cd win && zip -r "../Poe-AI-${VERSION}-windows.zip" Poe-AI)
           (cd lin && zip -r "../Poe-AI-${VERSION}-linux.zip" Poe-AI)

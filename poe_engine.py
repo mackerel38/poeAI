@@ -523,8 +523,8 @@ class Engine:
                 continue
             cmd = parts[0]
             if cmd == "usi":
-                print("id name Poe-AI v4.1.0", flush=True)
-                print("id author poe + Muse", flush=True)
+                print("id name Poe-AI v4.1.1", flush=True)
+                print("id author mackerel38", flush=True)
                 print("option name Level type combo default 3 var 1 var 2 var 3 var 4 var 5", flush=True)
                 band_vars = " ".join(f"var {label}" for label, _ in BANDS)
                 print(f"option name Band type combo default {DEFAULT_BAND} {band_vars}", flush=True)
