@@ -1,0 +1,4 @@
+build/
+staging/
+*.zip
+__pycache__/

@@ -1,0 +1,147 @@
+name: Build Poe-AI
+
+# Runs when a version tag (v4.1.0 etc.) is pushed. Builds Windows exes
+# (AVX2 / SSE42), Linux binaries, and macOS binaries (Apple Silicon /
+# Intel, one binary each — ORT picks the instruction set at runtime),
+# packs each OS into its own zip (Poe-AI-vX.Y.Z-windows.zip /
+# -linux.zip / -mac.zip) with models/ + docs, and attaches them to the
+# GitHub Release for the tag. workflow_dispatch allows a manual trial
+# run of all three OS builds before tagging a release.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - name: AVX2
+            onnxruntime: "onnxruntime"
+            numpy: "numpy"
+          - name: SSE42
+            onnxruntime: "onnxruntime==1.17.3"
+            numpy: "numpy<2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+      - name: Build exe
+        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
+      - name: Smoke test (USI handshake)
+        shell: pwsh
+        run: |
+          "usi`nisready`nquit" | .\dist\Poe-AI_${{ matrix.name }}.exe | Select-String "id name Poe-AI"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.name }}
+          path: dist/Poe-AI_${{ matrix.name }}.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: AVX2
+            onnxruntime: "onnxruntime"
+            numpy: "numpy"
+          - name: SSE42
+            onnxruntime: "onnxruntime==1.17.3"
+            numpy: "numpy<2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+      - name: Build binary
+        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }}_linux --collect-all onnxruntime poe_engine.py
+      - name: Smoke test (USI handshake)
+        run: printf 'usi\nisready\nquit\n' | ./dist/Poe-AI_${{ matrix.name }}_linux | grep "id name Poe-AI"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.name }}
+          path: dist/Poe-AI_${{ matrix.name }}_linux
+
+  build-mac:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          # Apple Silicon: ORT 1.32 (AVX2/SSE42 split is x86-only).
+          - name: Mac_arm64
+            runner: macos-15
+            onnxruntime: "onnxruntime"
+            numpy: "numpy"
+          # Intel Mac: single binary; ORT dispatches the instruction
+          # set at runtime, so no AVX2/SSE42 split is needed.
+          # macos-15-intel is available until ~2027-08.
+          - name: Mac_x86_64
+            runner: macos-15-intel
+            onnxruntime: "onnxruntime==1.17.3"
+            numpy: "numpy<2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install ${{ matrix.onnxruntime }} ${{ matrix.numpy }} python-shogi pyinstaller
+      - name: Build binary
+        run: pyinstaller --onefile --name Poe-AI_${{ matrix.name }} --collect-all onnxruntime poe_engine.py
+      - name: Smoke test (USI handshake)
+        run: printf 'usi\nisready\nquit\n' | ./dist/Poe-AI_${{ matrix.name }} | grep "id name Poe-AI"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.name }}
+          path: dist/Poe-AI_${{ matrix.name }}
+
+  release:
+    # Trial runs via workflow_dispatch build all three OS but create
+    # no Release; only a version tag does.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-windows, build-linux, build-mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Pack OS-split zips
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          mkdir -p "Poe-AI"
+          cp README.md DATA.md CHANGELOG.md LICENSE "Poe-AI/"
+          cp -r models THIRD-PARTY-LICENSES "Poe-AI/"
+          mkdir -p win lin mac
+          cp artifacts/windows-AVX2/Poe-AI_AVX2.exe artifacts/windows-SSE42/Poe-AI_SSE42.exe "Poe-AI/"
+          cp -r "Poe-AI" win/
+          rm "Poe-AI"/Poe-AI_AVX2.exe "Poe-AI"/Poe-AI_SSE42.exe
+          cp artifacts/linux-AVX2/Poe-AI_AVX2_linux artifacts/linux-SSE42/Poe-AI_SSE42_linux "Poe-AI/"
+          cp -r "Poe-AI" lin/
+          rm "Poe-AI"/Poe-AI_AVX2_linux "Poe-AI"/Poe-AI_SSE42_linux
+          cp artifacts/mac-Mac_arm64/Poe-AI_Mac_arm64 artifacts/mac-Mac_x86_64/Poe-AI_Mac_x86_64 "Poe-AI/"
+          cp -r "Poe-AI" mac/
+          (cd win && zip -r "../Poe-AI-${VERSION}-windows.zip" Poe-AI)
+          (cd lin && zip -r "../Poe-AI-${VERSION}-linux.zip" Poe-AI)
+          (cd mac && zip -r "../Poe-AI-${VERSION}-mac.zip" Poe-AI)
+          ls -lh Poe-AI-*.zip
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Poe-AI-${{ github.ref_name }}-windows.zip
+            Poe-AI-${{ github.ref_name }}-linux.zip
+            Poe-AI-${{ github.ref_name }}-mac.zip
+          body: |
+            See CHANGELOG.md for this version.
